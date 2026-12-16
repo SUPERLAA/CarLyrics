@@ -171,6 +171,45 @@ fun DisplaySettingsScreen(onBack: () -> Unit) {
                     }
                 )
             }
+            HorizontalDivider()
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text(
+                        text = "純歌詞模式",
+                        style = MaterialTheme.typography.titleMedium
+                    )
+            
+                    Text(
+                        text = "只顯示目前及下一句歌詞，隱藏歌曲資訊與專輯封面",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            
+                Switch(
+                    checked = lyricsOnlyMode,
+                    onCheckedChange = {
+                        lyricsOnlyMode = it
+            
+                        SettingsManager.setLyricsOnlyMode(
+                            context,
+                            it
+                        )
+            
+                        MediaBridgeSessionManager
+                            .refreshCurrentSession(
+                                forceLyricsResync = true
+                            )
+                    }
+                )
+            }
         }
     }
 }
