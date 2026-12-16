@@ -47,6 +47,25 @@ object SettingsManager {
 
     private fun getPrefs(context: Context) = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
+    fun getLyricsOnlyMode(context: Context): Boolean {
+    return context.getSharedPreferences(
+        "carlyrics_display",
+        Context.MODE_PRIVATE
+    ).getBoolean("lyrics_only_mode", false)
+    }
+    
+    fun setLyricsOnlyMode(
+        context: Context,
+        enabled: Boolean
+    ) {
+        context.getSharedPreferences(
+            "carlyrics_display",
+            Context.MODE_PRIVATE
+        ).edit()
+            .putBoolean("lyrics_only_mode", enabled)
+            .apply()
+    }
+
     fun exportBackupSettings(context: Context, includeSecrets: Boolean): JSONObject {
         val prefs = getPrefs(context)
 
