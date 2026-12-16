@@ -25,11 +25,17 @@ jobs:
           java-version: '17'
           cache: gradle
 
-      - name: Accept Android SDK licenses
-        shell: bash
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          accept-android-sdk-licenses: 'true'
+
+      - name: Check build environment
         run: |
-          set +o pipefail
-          yes | sdkmanager --licenses
+          java -version
+          sdkmanager --version
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          ls -la
 
       - name: Grant execute permission
         run: chmod +x gradlew
