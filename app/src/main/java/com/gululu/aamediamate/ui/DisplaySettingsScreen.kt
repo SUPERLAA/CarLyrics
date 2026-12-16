@@ -27,6 +27,11 @@ fun DisplaySettingsScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     var combineAppIconAndAlbumArt by remember { mutableStateOf(SettingsManager.getCombineAppIconAndAlbumArt(context)) }
     var showAlbumName by remember { mutableStateOf(SettingsManager.getShowAlbumName(context)) }
+    var lyricsOnlyMode by remember {
+        mutableStateOf(
+            SettingsManager.getLyricsOnlyMode(context)
+        )
+    }
     var showNextLyricLine by remember { mutableStateOf(SettingsManager.getShowNextLyricLine(context)) }
     var showSourceApp by remember { mutableStateOf(SettingsManager.getShowSourceApp(context)) }
 
