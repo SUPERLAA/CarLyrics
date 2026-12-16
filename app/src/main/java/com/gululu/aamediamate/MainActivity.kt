@@ -96,6 +96,10 @@ import com.gululu.aamediamate.ui.SettingsScreen
 import java.util.Locale
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.CancellationException
+import android.widget.Toast
 
 val DeepPurpleBackground = Color(0xFF1B1B2F)
 val CardBackgroundColor = Color(0xFF2B2B40)
@@ -172,7 +176,7 @@ fun applyLanguage(context: Context, language: String, country: String): Context 
 @Composable
 fun MediaBridgeApp(billingManager: BillingManager? = null) {
     val context = LocalContext.current
-
+    val coroutineScope = rememberCoroutineScope()
     var showSettings by rememberSaveable { mutableStateOf(false) }
     var showLyricsManager by rememberSaveable { mutableStateOf(false) }
     var showLyricsSettings by rememberSaveable { mutableStateOf(false) }
@@ -337,9 +341,35 @@ fun MediaBridgeApp(billingManager: BillingManager? = null) {
                     webStatus.error?.let { Text(it, color = LeftTextColor) }
                 }
             } else null,
-            onOpenLyricsEditor = { title, artist ->
-                selectedLyricsKey = com.gululu.aamediamate.lyrics.LyricsRepository.keyFor(title, artist)
-            },
+onOpenLyricsEditor = { title, artist ->
+
+    coroutineScope.launch {
+
+        try {
+
+            selectedLyricsKey =
+                com.gululu.aamediamate.lyrics.LyricsRepository
+                    .prepareLyricsKey(
+                        context,
+                        title,
+                        artist
+                    )
+
+        } catch (e: CancellationException) {
+
+            throw e
+
+        } catch (e: Exception) {
+
+            Toast.makeText(
+                context,
+                e.localizedMessage
+                    ?: "無法取得歌曲資訊",
+                Toast.LENGTH_LONG
+            ).show()
+        }
+    }
+},
             onOpenApp = { packageName ->
                 val intent = context.packageManager.getLaunchIntentForPackage(packageName)
                 if (intent != null) {
