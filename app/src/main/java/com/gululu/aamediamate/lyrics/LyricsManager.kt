@@ -15,81 +15,132 @@ data class LyricLine(val timeSec: Float, val text: String)
 
 object LyricsManager {
     suspend fun getLyricsLrt(
-        context: Context,
-        title: String,
-        artist: String,
-        duration: String,
-        appPackageName: String? = null
-    ): String? = withContext(Dispatchers.IO) {
-        val cleanupRules = SettingsManager.getLyricsCleanupRules(context)
-        val (cleanedTitle, cleanedArtist) = LyricsCleanupManager.applyRules(
+    context: Context,
+    title: String,
+    artist: String,
+    duration: String,
+    appPackageName: String? = null
+): String? = withContext(Dispatchers.IO) {
+
+    val cleanupRules =
+        SettingsManager.getLyricsCleanupRules(context)
+
+    val (cleanedTitle, cleanedArtist) =
+        LyricsCleanupManager.applyRules(
             title = title,
             artist = artist,
             rules = cleanupRules,
             packageName = appPackageName
         )
 
-        // Get enabled providers in order of priority
-        val enabledProviders = SettingsManager.getEnabledProvidersInOrder(context)
-        DiagnosticLogger.info(
-            context,
-            DiagnosticModule.LYRICS,
-            "Lyric provider search started",
-            mapOf(
-                "package" to appPackageName.orEmpty(),
-                "title" to title,
-                "artist" to artist,
-                "cleanedTitle" to cleanedTitle,
-                "cleanedArtist" to cleanedArtist,
-                "providers" to enabledProviders.joinToString(",") { it.id }
-            )
-        )
-        
-        var lastFailure: Exception? = null
-        for (providerConfig in enabledProviders) {
-            try {
-                val lrc = providerConfig.provider.getLyricsLrc(context, cleanedTitle, cleanedArtist, duration)
-                if (!lrc.isNullOrBlank() && parseLrc(context, lrc).isNotEmpty()) {
-                    DiagnosticLogger.info(
-                        context,
-                        DiagnosticModule.LYRICS,
-                        "Lyric provider returned lyrics",
-                        mapOf(
-                            "provider" to providerConfig.id,
-                            "bytes" to lrc.toByteArray().size,
-                            "lineCount" to lrc.lineSequence().count()
-                        )
-                    )
-                    return@withContext lrc
-                }
+    val enabledProviders =
+        SettingsManager.getEnabledProvidersInOrder(context)
+
+    // 建立多組搜尋關鍵字
+    val queries = buildSearchQueries(
+        cleanedTitle,
+        cleanedArtist
+    )
+
+    var lastFailure: Exception? = null
+
+    for (providerConfig in enabledProviders) {
+
+        // Spotify RapidAPI 維持單次搜尋，
+        // 避免快速消耗付費 API 額度。
+        val providerQueries =
+            if (providerConfig.id == "Spotify")
+                queries.take(1)
+            else
+                queries
+
+        try {
+
+            for ((searchTitle, searchArtist) in providerQueries) {
+
                 DiagnosticLogger.info(
                     context,
                     DiagnosticModule.LYRICS,
-                    "Lyric provider returned no lyrics",
-                    mapOf("provider" to providerConfig.id)
+                    "Searching lyrics",
+                    mapOf(
+                        "provider" to providerConfig.id,
+                        "title" to searchTitle,
+                        "artist" to searchArtist
+                    )
                 )
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                lastFailure = e
-                DiagnosticLogger.error(
-                    context,
-                    DiagnosticModule.LYRICS,
-                    "Lyric provider failed",
-                    mapOf("provider" to providerConfig.id),
-                    e
-                )
+
+                val lrc =
+                    providerConfig.provider.getLyricsLrc(
+                        context,
+                        searchTitle,
+                        searchArtist,
+                        duration
+                    )
+
+                if (!lrc.isNullOrBlank()) {
+
+                    val parsedLyrics =
+                        parseLrc(context, lrc)
+
+                    if (parsedLyrics.any {
+                            it.text.isNotBlank()
+                        }) {
+
+                        DiagnosticLogger.info(
+                            context,
+                            DiagnosticModule.LYRICS,
+                            "Lyrics search succeeded",
+                            mapOf(
+                                "provider" to providerConfig.id,
+                                "title" to searchTitle,
+                                "artist" to searchArtist,
+                                "lines" to parsedLyrics.size
+                            )
+                        )
+
+                        return@withContext lrc
+                    }
+                }
             }
+
+        } catch (e: CancellationException) {
+            throw e
+
+        } catch (e: Exception) {
+
+            lastFailure = e
+
+            DiagnosticLogger.error(
+                context,
+                DiagnosticModule.LYRICS,
+                "Lyrics provider failed",
+                mapOf(
+                    "provider" to providerConfig.id
+                ),
+                e
+            )
         }
-        DiagnosticLogger.warn(
-            context,
-            DiagnosticModule.LYRICS,
-            "All lyric providers returned no lyrics",
-            mapOf("title" to cleanedTitle, "artist" to cleanedArtist)
-        )
-        if (lastFailure != null) throw java.io.IOException("Lyrics providers unavailable", lastFailure)
-        return@withContext null
     }
+
+    DiagnosticLogger.warn(
+        context,
+        DiagnosticModule.LYRICS,
+        "All lyric providers returned no lyrics",
+        mapOf(
+            "title" to cleanedTitle,
+            "artist" to cleanedArtist
+        )
+    )
+
+    if (lastFailure != null) {
+        throw java.io.IOException(
+            "Lyrics providers unavailable",
+            lastFailure
+        )
+    }
+
+    return@withContext null
+}
 
     fun parseLrc(context: Context, lrc: String): List<LyricLine> {
         val conversion = SettingsManager.getLyricsChineseConversion(context)
