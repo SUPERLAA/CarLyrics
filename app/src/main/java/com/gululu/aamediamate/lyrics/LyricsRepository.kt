@@ -24,12 +24,55 @@ object LyricsRepository {
         LyricsStorage.mutex.withLock { readIdentity(context, key) }
     }
 
-    private fun readIdentity(context: Context, key: String): Pair<String, String> {
-        val metadata = LyricsStorage.metadata(context, key)
-        if (metadata.has("title") && metadata.has("artist")) return metadata.optString("title") to metadata.optString("artist")
-        val parts = key.split("_", limit = 2)
-        return parts[0] to parts.getOrElse(1) { "" }
+    suspend fun prepareLyricsKey(
+    context: Context,
+    title: String,
+    artist: String
+): String = withContext(Dispatchers.IO) {
+
+    LyricsStorage.mutex.withLock {
+
+        val key =
+            LyricsStorage.keyFor(title, artist)
+
+        LyricsStorage.rememberIdentity(
+            context,
+            key,
+            title,
+            artist
+        )
+
+        key
     }
+}
+    
+private fun readIdentity(
+    context: Context,
+    key: String
+): Pair<String, String> {
+
+    val metadata =
+        LyricsStorage.metadata(context, key)
+
+    val title = metadata.optString("title", "")
+    val artist = metadata.optString("artist", "")
+
+    // 優先取得正確的歌曲資訊
+    if (title.isNotBlank() || artist.isNotBlank()) {
+        return title to artist
+    }
+
+    // v2 是雜湊檔名，不能當成歌曲資訊
+    if (key.startsWith("v2_")) {
+        return "" to ""
+    }
+
+    // 相容舊版歌詞檔名
+    val parts = key.split("_", limit = 2)
+
+    return parts[0] to
+        parts.getOrElse(1) { "" }
+}
 
     suspend fun getAllLyrics(context: Context): List<LyricsEntry> = withContext(Dispatchers.IO) {
         LyricsStorage.mutex.withLock {
