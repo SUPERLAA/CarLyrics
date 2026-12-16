@@ -142,6 +142,60 @@ object LyricsManager {
     return@withContext null
 }
 
+    private fun buildSearchQueries(
+    title: String,
+    artist: String
+): List<Pair<String, String>> {
+
+    val results =
+        linkedSetOf<Pair<String, String>>()
+
+    val originalTitle = title.trim()
+    val originalArtist = artist.trim()
+
+    fun addQuery(t: String, a: String) {
+
+        if (t.isNotBlank() && a.isNotBlank()) {
+            results.add(t.trim() to a.trim())
+        }
+    }
+
+    // 第一組：原始搜尋條件
+    addQuery(originalTitle, originalArtist)
+
+    // 第二組：轉換簡體中文
+    addQuery(
+        ZhConverterUtil.toSimple(originalTitle),
+        ZhConverterUtil.toSimple(originalArtist)
+    )
+
+    // 第三組：轉換繁體中文
+    addQuery(
+        ZhConverterUtil.toTraditional(originalTitle),
+        ZhConverterUtil.toTraditional(originalArtist)
+    )
+
+    // 移除常見的 Remastered 版本後綴
+    val cleanedTitle = originalTitle.replace(
+        Regex(
+            """(?i)\s*(?:[-–—]\s*|\(|（)(?:\d{4}\s+)?remaster(?:ed)?(?:\s+version)?(?:\s+\d{4})?\s*[\)）]?\s*$"""
+        ),
+        ""
+    ).trim()
+
+    // 第四組：清理後的歌曲名稱
+    addQuery(cleanedTitle, originalArtist)
+
+    // 第五組：清理後 + 簡體中文
+    addQuery(
+        ZhConverterUtil.toSimple(cleanedTitle),
+        ZhConverterUtil.toSimple(originalArtist)
+    )
+
+    // 限制搜尋次數
+    return results.take(5)
+}
+    
     fun parseLrc(context: Context, lrc: String): List<LyricLine> {
         val conversion = SettingsManager.getLyricsChineseConversion(context)
         return lrc.lineSequence().flatMap { line ->
