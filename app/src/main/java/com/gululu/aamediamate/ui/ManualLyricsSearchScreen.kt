@@ -20,7 +20,7 @@ import com.gululu.aamediamate.SettingsManager
 import com.gululu.aamediamate.data.LyricsProviderConfig
 import com.gululu.aamediamate.lyrics.LyricsRepository
 import kotlinx.coroutines.launch
-
+import com.gululu.aamediamate.lyrics.LyricsManager
 @Composable
 fun ManualLyricsSearchScreen(
     lyricsKey: String,
@@ -148,18 +148,32 @@ fun ManualLyricsSearchScreen(
                             try {
                                 val provider = selectedProvider ?: return@launch
                                 val result = provider.provider.getLyricsLrc(context, title, artist, "")
-                                if (result.isNullOrBlank()) {
-                                    message = context.getString(R.string.lyrics_not_found)
-                                } else {
-                                    searchResult = result
-                                }
+if (result.isNullOrBlank()) {
+
+    message =
+        context.getString(R.string.lyrics_not_found)
+
+} else if (
+    LyricsManager.parseLrc(context, result)
+        .none { it.text.isNotBlank() }
+) {
+
+    message = "未取得有效的同步歌詞"
+
+} else {
+
+    searchResult = result
+}
                             } catch (e: kotlinx.coroutines.CancellationException) { throw e }
                             catch (e: Exception) { message = e.localizedMessage }
                             finally { isLoading = false }
                         }
                     }
                 },
-                enabled = !isLoading && selectedProvider != null,
+               enabled = !isLoading &&
+    selectedProvider != null &&
+    title.isNotBlank() &&
+    artist.isNotBlank(),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(stringResource(id = R.string.search_lyrics))
