@@ -109,55 +109,153 @@ class LyricDisplayManager(
         wakeLock = null
     }
 
-    private fun updateLyricLine(mediaSession: MediaSessionCompat, originalInfo: MediaInfo, lyricLine: String, nextLyricLine: String?) {
+    private fun updateLyricLine(
+        mediaSession: MediaSessionCompat,
+        originalInfo: MediaInfo,
+        lyricLine: String,
+        nextLyricLine: String?
+    ) {
         val metadataBuilder = MediaMetadataCompat.Builder()
-            .putLong(MediaMetadataCompat.METADATA_KEY_DURATION, originalInfo.duration)
-
-        if (SettingsManager.getShowSourceApp(context)) {
-            metadataBuilder.putString(MediaMetadataCompat.METADATA_KEY_ALBUM, "From ${originalInfo.appName}")
+            .putLong(
+                MediaMetadataCompat.METADATA_KEY_DURATION,
+                originalInfo.duration
+            )
+    
+        val lyricsOnlyMode =
+            SettingsManager.getLyricsOnlyMode(context)
+    
+        val showAlbumName =
+            SettingsManager.getShowAlbumName(context)
+    
+        val showNextLyricLine =
+            SettingsManager.getShowNextLyricLine(context)
+    
+        // ==========================================
+        // 純歌詞模式
+        // ==========================================
+        if (lyricsOnlyMode && lyricLine.isNotBlank()) {
+    
+            // 第一行：目前歌詞
+            metadataBuilder.putString(
+                MediaMetadataCompat.METADATA_KEY_TITLE,
+                lyricLine
+            )
+    
+            // 第二行：下一句歌詞
+            metadataBuilder.putString(
+                MediaMetadataCompat.METADATA_KEY_ARTIST,
+                if (showNextLyricLine) {
+                    nextLyricLine.orEmpty()
+                } else {
+                    ""
+                }
+            )
+    
+            // 不提供專輯名稱
+            metadataBuilder.putString(
+                MediaMetadataCompat.METADATA_KEY_ALBUM,
+                ""
+            )
+    
+            // 不加入專輯封面
+    
+            mediaSession.setMetadata(
+                metadataBuilder.build()
+            )
+    
+            return
         }
-
-        val showAlbumName = SettingsManager.getShowAlbumName(context)
-        val showNextLyricLine = SettingsManager.getShowNextLyricLine(context)
-
+    
+        // ==========================================
+        // 原本顯示模式
+        // ==========================================
+        if (SettingsManager.getShowSourceApp(context)) {
+            metadataBuilder.putString(
+                MediaMetadataCompat.METADATA_KEY_ALBUM,
+                "From ${originalInfo.appName}"
+            )
+        }
+    
         if (lyricLine.isNotBlank()) {
-            // When a lyric is displayed, use the lyric as the title
-            metadataBuilder.putString(MediaMetadataCompat.METADATA_KEY_TITLE, lyricLine)
-
+    
+            metadataBuilder.putString(
+                MediaMetadataCompat.METADATA_KEY_TITLE,
+                lyricLine
+            )
+    
             val artistText = if (showNextLyricLine) {
-                nextLyricLine?.takeIf { it.isNotBlank() } ?: buildSongInfoText(originalInfo, showAlbumName)
+    
+                nextLyricLine
+                    ?.takeIf { it.isNotBlank() }
+                    ?: buildSongInfoText(
+                        originalInfo,
+                        showAlbumName
+                    )
+    
             } else {
-                buildSongInfoText(originalInfo, showAlbumName)
+    
+                buildSongInfoText(
+                    originalInfo,
+                    showAlbumName
+                )
             }
-
+    
             if (artistText.isNotBlank()) {
-                metadataBuilder.putString(MediaMetadataCompat.METADATA_KEY_ARTIST, artistText)
+                metadataBuilder.putString(
+                    MediaMetadataCompat.METADATA_KEY_ARTIST,
+                    artistText
+                )
             }
-
+    
         } else {
-            // When no lyric is displayed, restore the original media info formatted correctly
-            metadataBuilder.putString(MediaMetadataCompat.METADATA_KEY_TITLE, originalInfo.title)
-
-            val artist = originalInfo.artist.takeIf { it.isNotBlank() }
-            val album = originalInfo.album.takeIf { it.isNotBlank() }
-            
+    
+            // 沒有歌詞時，恢復歌曲資訊
+            metadataBuilder.putString(
+                MediaMetadataCompat.METADATA_KEY_TITLE,
+                originalInfo.title
+            )
+    
+            val artist = originalInfo.artist
+                .takeIf { it.isNotBlank() }
+    
+            val album = originalInfo.album
+                .takeIf { it.isNotBlank() }
+    
             val artistText = if (showAlbumName) {
-                listOfNotNull(artist, album).joinToString(" - ")
+    
+                listOfNotNull(artist, album)
+                    .joinToString(" - ")
+    
             } else {
+    
                 artist ?: ""
             }
-
+    
             if (artistText.isNotBlank()) {
-                metadataBuilder.putString(MediaMetadataCompat.METADATA_KEY_ARTIST, artistText)
+                metadataBuilder.putString(
+                    MediaMetadataCompat.METADATA_KEY_ARTIST,
+                    artistText
+                )
             }
         }
-
+    
+        // 一般模式保留專輯封面
         originalInfo.albumArt?.let {
-            metadataBuilder.putBitmap(MediaMetadataCompat.METADATA_KEY_ART, it)
-            metadataBuilder.putBitmap(MediaMetadataCompat.METADATA_KEY_ALBUM_ART, it)
+    
+            metadataBuilder.putBitmap(
+                MediaMetadataCompat.METADATA_KEY_ART,
+                it
+            )
+    
+            metadataBuilder.putBitmap(
+                MediaMetadataCompat.METADATA_KEY_ALBUM_ART,
+                it
+            )
         }
-
-        mediaSession.setMetadata(metadataBuilder.build())
+    
+        mediaSession.setMetadata(
+            metadataBuilder.build()
+        )
     }
 
     private fun buildSongInfoText(originalInfo: MediaInfo, showAlbumName: Boolean): String {
