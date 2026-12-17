@@ -14,7 +14,24 @@ class MediaStateUpdater(private val context: Context) {
         updatePlaybackState(mediaSession, info)
         Log.d("MediaBridge", "🎵 Updated MediaSession: ${info.title} by ${info.artist}")
     }
+    private fun createLyricsModeAction():
+    PlaybackStateCompat.CustomAction {
 
+    val lyricsOnlyMode =
+        SettingsManager.getLyricsOnlyMode(context)
+
+    val actionName = if (lyricsOnlyMode) {
+        "切換一般模式"
+    } else {
+        "切換純歌詞模式"
+    }
+
+    return PlaybackStateCompat.CustomAction.Builder(
+        ACTION_TOGGLE_LYRICS_MODE,
+        actionName,
+        R.drawable.ic_lyrics_mode
+    ).build()
+}
     private fun updateMetadata(mediaSession: MediaSessionCompat, info: MediaInfo) {
         val artist = info.artist.takeIf { it.isNotBlank() }
         val album = info.album.takeIf { it.isNotBlank() }
@@ -46,34 +63,70 @@ class MediaStateUpdater(private val context: Context) {
         mediaSession.setMetadata(metadataBuilder.build())
     }
 
-    private fun updatePlaybackState(mediaSession: MediaSessionCompat, info: MediaInfo) {
-        val swapEnabled = SettingsManager.isAppSwapRewindFastForward(context, info.appPackageName)
+private fun updatePlaybackState(
+    mediaSession: MediaSessionCompat,
+    info: MediaInfo
+) {
 
-        val actions = if (swapEnabled) {
-            SWAPPED_ACTIONS
-        } else {
-            DEFAULT_ACTIONS
-        }
+    val swapEnabled =
+        SettingsManager.isAppSwapRewindFastForward(
+            context,
+            info.appPackageName
+        )
 
-        val stateBuilder = PlaybackStateCompat.Builder()
-            .setActions(actions)
-        stateBuilder.addCustomAction(createRewindAction())
-        stateBuilder.addCustomAction(createFastForwardAction())
-
-        if (swapEnabled) {
-            // In swap mode, we hide standard Skip buttons (via actions mask) and rely on standard FF/RW buttons.
-            // So we provide Skip actions as custom buttons.
-            stateBuilder.addCustomAction(createSkipPreviousAction())
-            stateBuilder.addCustomAction(createSkipNextAction())
-        }
-
-        stateBuilder.setState(
-                if (info.isPlaying) PlaybackStateCompat.STATE_PLAYING else PlaybackStateCompat.STATE_PAUSED,
-                info.position,
-                if (info.isPlaying) info.playbackSpeed else 0.0f
-            )
-        mediaSession.setPlaybackState(stateBuilder.build())
+    val actions = if (swapEnabled) {
+        SWAPPED_ACTIONS
+    } else {
+        DEFAULT_ACTIONS
     }
+
+    val stateBuilder =
+        PlaybackStateCompat.Builder()
+            .setActions(actions)
+
+    // 優先加入純歌詞模式切換按鈕
+    stateBuilder.addCustomAction(
+        createLyricsModeAction()
+    )
+
+    // 保留原本的快退及快進功能
+    stateBuilder.addCustomAction(
+        createRewindAction()
+    )
+
+    stateBuilder.addCustomAction(
+        createFastForwardAction()
+    )
+
+    if (swapEnabled) {
+
+        stateBuilder.addCustomAction(
+            createSkipPreviousAction()
+        )
+
+        stateBuilder.addCustomAction(
+            createSkipNextAction()
+        )
+    }
+
+    stateBuilder.setState(
+        if (info.isPlaying) {
+            PlaybackStateCompat.STATE_PLAYING
+        } else {
+            PlaybackStateCompat.STATE_PAUSED
+        },
+        info.position,
+        if (info.isPlaying) {
+            info.playbackSpeed
+        } else {
+            0.0f
+        }
+    )
+
+    mediaSession.setPlaybackState(
+        stateBuilder.build()
+    )
+}
 
     fun clear(mediaSession: MediaSessionCompat) {
         mediaSession.setPlaybackState(
@@ -133,7 +186,8 @@ class MediaStateUpdater(private val context: Context) {
         const val ACTION_FAST_FORWARD_10S = "action_fast_forward_10s"
         const val ACTION_SKIP_NEXT = "action_skip_next"
         const val ACTION_SKIP_PREVIOUS = "action_skip_previous"
-
+        const val ACTION_TOGGLE_LYRICS_MODE =
+            "action_toggle_lyrics_mode"
         const val DEFAULT_ACTIONS =
             PlaybackStateCompat.ACTION_PLAY or
                     PlaybackStateCompat.ACTION_PAUSE or
