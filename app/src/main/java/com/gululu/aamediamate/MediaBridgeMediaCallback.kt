@@ -142,36 +142,98 @@ class MediaBridgeMediaCallback internal constructor(
         }
     }
 
-    override fun onCustomAction(action: String?, extras: Bundle?) {
-        if (!MediaBridgeSessionManager.isControllerTrusted()) return
-        Log.d("MediaBridge", "🎯 Custom action triggered: $action")
-        
-        when (action) {
-            MediaStateUpdater.ACTION_REWIND_10S -> {
-                onRewind()
-            }
-            MediaStateUpdater.ACTION_FAST_FORWARD_10S -> {
-                onFastForward()
-            }
-            MediaStateUpdater.ACTION_SKIP_NEXT -> {
-                MediaControllerManager.getActiveController(context)?.transportControls?.skipToNext()
-                sync()
-            }
-            MediaStateUpdater.ACTION_SKIP_PREVIOUS -> {
-                MediaControllerManager.getActiveController(context)?.transportControls?.skipToPrevious()
-                sync()
-            }
-            else -> {
-                Log.w("MediaBridge", "Unknown custom action: $action")
-                DiagnosticLogger.warn(
-                    context,
-                    DiagnosticModule.MEDIA,
-                    "Unknown custom media action",
-                    mapOf("action" to action)
+override fun onCustomAction(
+    action: String?,
+    extras: Bundle?
+) {
+
+    if (!MediaBridgeSessionManager
+            .isControllerTrusted()) {
+        return
+    }
+
+    Log.d(
+        "MediaBridge",
+        "Custom action triggered: $action"
+    )
+
+    when (action) {
+
+        // 純歌詞模式切換
+        MediaStateUpdater.ACTION_TOGGLE_LYRICS_MODE -> {
+
+            val currentMode =
+                SettingsManager.getLyricsOnlyMode(
+                    context
                 )
-            }
+
+            val newMode = !currentMode
+
+            SettingsManager.setLyricsOnlyMode(
+                context,
+                newMode
+            )
+
+            DiagnosticLogger.info(
+                context,
+                DiagnosticModule.MEDIA,
+                "Lyrics display mode changed",
+                mapOf(
+                    "lyricsOnlyMode" to newMode
+                )
+            )
+
+            // 立即更新車機畫面及按鈕狀態
+            MediaBridgeSessionManager
+                .refreshCurrentSession(
+                    forceLyricsResync = true
+                )
+        }
+
+        MediaStateUpdater.ACTION_REWIND_10S -> {
+            onRewind()
+        }
+
+        MediaStateUpdater.ACTION_FAST_FORWARD_10S -> {
+            onFastForward()
+        }
+
+        MediaStateUpdater.ACTION_SKIP_NEXT -> {
+
+            MediaControllerManager
+                .getActiveController(context)
+                ?.transportControls
+                ?.skipToNext()
+
+            sync()
+        }
+
+        MediaStateUpdater.ACTION_SKIP_PREVIOUS -> {
+
+            MediaControllerManager
+                .getActiveController(context)
+                ?.transportControls
+                ?.skipToPrevious()
+
+            sync()
+        }
+
+        else -> {
+
+            Log.w(
+                "MediaBridge",
+                "Unknown custom action: $action"
+            )
+
+            DiagnosticLogger.warn(
+                context,
+                DiagnosticModule.MEDIA,
+                "Unknown custom media action",
+                mapOf("action" to action)
+            )
         }
     }
+}
 
     private fun isSwapEnabled(): Boolean {
         val controller = MediaControllerManager.getActiveController(context) ?: return false
