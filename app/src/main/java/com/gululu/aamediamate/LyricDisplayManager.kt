@@ -65,6 +65,21 @@ class LyricDisplayManager(
                     return@launch
                 }
                 val position = MediaInformationRetriever.getEstimatedPositionMs(info)
+                DiagnosticLogger.info(
+                    context,
+                    DiagnosticModule.LYRICS,
+                    "Lyrics synchronization started",
+                    mapOf(
+                        "title" to info.title,
+                        "artist" to info.artist,
+                        "key" to key,
+                        "lyricCount" to lyrics.size,
+                        "positionMs" to position,
+                        "durationMs" to info.duration,
+                        "firstLyricTime" to lyrics.first().timeSec,
+                        "playbackSpeed" to info.playbackSpeed
+                    )
+                )
                 val powerManager = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
                 wakeLock = powerManager?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "AAMediaMate:LyricSync")?.apply {
                     setReferenceCounted(false)
