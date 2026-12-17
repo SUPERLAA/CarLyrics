@@ -21,6 +21,7 @@ import com.gululu.aamediamate.data.LyricsProviderConfig
 import com.gululu.aamediamate.lyrics.LyricsRepository
 import kotlinx.coroutines.launch
 import com.gululu.aamediamate.lyrics.LyricsManager
+import com.gululu.aamediamate.MediaBridgeSessionManager
 @Composable
 fun ManualLyricsSearchScreen(
     lyricsKey: String,
@@ -71,6 +72,7 @@ fun ManualLyricsSearchScreen(
                             coroutineScope.launch {
                                 try {
                                     LyricsRepository.saveLyricsText(context, lyricsKey, searchResult ?: return@launch)
+                                    MediaBridgeSessionManager.refreshCurrentSession(forceLyricsResync = true)
                                     Toast.makeText(context, context.getString(R.string.lyrics_saved), Toast.LENGTH_SHORT).show()
                                     onBack()
                                 } catch (e: kotlinx.coroutines.CancellationException) { throw e }
